@@ -55,6 +55,7 @@ class Signup(Credentials):
 
 
 class Message(BaseModel):
+    review_ref: str | None = Field(None, max_length=64)
     text: str = Field(min_length=1, max_length=600)
 
 
@@ -282,7 +283,9 @@ async def chat(body: Message, request: Request):
                                 return res.structuredContent
 
                             try:
-                                reply = await respond(body.text.strip(), state, call)
+                                reply = await respond(
+                                    body.text.strip(), state, call, body.review_ref
+                                )
                             except ValueError as e:
                                 reply = {"kind": "blocked", "message": str(e)}
                             with tx() as con:

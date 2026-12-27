@@ -1,5 +1,9 @@
 # Twiggy Genie
 
+**[Open the live app](https://twiggy-genie-301p.onrender.com)** · [MCP endpoint](https://twiggy-genie-301p.onrender.com/mcp) (bearer token required) · [API docs](https://twiggy-genie-301p.onrender.com/docs)
+
+The free demo can take about a minute to wake up. Accounts, carts and orders can disappear on restart. Please use sample addresses and check your preferences after a restart.
+
 A simulated food delivery app across Bengaluru, Chennai, Delhi, Hyderabad, Mumbai and Pune. Browse 120 restaurants and 3,000 dishes through chat or connect an MCP client to the same checkout system.
 
 **[Architecture and safeguards](ARCHITECTURE.md)** · **[Evaluation output](results.json)** · **[Original dataset guide](data/README.md)**
@@ -30,9 +34,18 @@ A new browser starts as a fresh guest. Choose **Sign in → Create an account** 
 
 Expand each tool trace to inspect arguments. The live cart and latest delivery status update through SSE. The simulator advances every 20 seconds. Nothing is charged or delivered.
 
+- “What should I eat right now?” ranks available matches using the time in India. “Show the cheapest dosas within 30 minutes” sorts by price before limiting the results. Try “second one” and then “make it two”.
+- If a new allergy conflicts with a cart item, Genie asks you to remove or replace it. Save important restrictions in the profile so external clients enforce them as well.
+
+## Optional Groq search
+
+The public demo runs without a model key. Set `GROQ_API_KEY` as a server environment secret and restart to enable an optional fallback for unfamiliar food descriptions. When enabled, the fallback sends the unmatched utterance and the list of dish and cuisine names to Groq's `llama-3.3-70b-versatile`. Inform users before enabling it. Avoid entering personal data. Provider limits and charges may apply. No menu descriptions, session credentials, profile records or order history are added to the prompt.
+
+Only one validated `search_restaurants` proposal can be used. The app shows choices and waits for a selection. Malformed responses, tool substitutions, provider failures and timeouts fall back to clarification. The provider adapter is tested with mocked responses. The reported evaluation is for the default keyless configuration.
+
 ## Connect to MCP
 
-Set BASE to the server root with no trailing slash. The public test route creates a different user on every call. Keep the same token for the entire session.
+For the hosted demo set `BASE=https://twiggy-genie-301p.onrender.com` in the block below. Set BASE to the server root with no trailing slash. The public test route creates a different user on every call. Keep the same token for the entire session.
 
 ```sh
 BASE=http://127.0.0.1:8000
@@ -72,7 +85,7 @@ POST `/api/signup` accepts email, password and profile. POST `/api/login` accept
 
 ## Reproduce the evaluation
 
-Run `python -m unittest -v` for 11 isolated tests. Start the server in another terminal and run `python smoke.py` and `python evaluate.py`. Both scripts accept an optional server root URL. Use a disposable database. The evaluation overwrites results.json.
+Run `python -m unittest -v` for 21 isolated tests. Start the server in another terminal and run `python smoke.py` and `python evaluate.py`. Both scripts accept an optional server root URL. Use a disposable database. The evaluation overwrites results.json.
 
 | Local run on Python 3.12 | Result |
 | --- | ---: |
@@ -80,10 +93,10 @@ Run `python -m unittest -v` for 11 isolated tests. Start the server in another t
 | Task success | 36/40 (90%) |
 | Detected constraint violations | 0 |
 | Mean tool calls per request | 2.725 |
-| Mean end-to-end chat latency | 277.775 ms |
+| Mean end-to-end chat latency | 335.7 ms |
 | External model cost | USD 0 |
 
-Each request has a fresh test profile. Latency covers the HTTP chat request through the last streamed event, excluding user creation and the independent order-history check. The evaluator checks dish metadata, location, availability, diet, allergens, budget, requested ETA and expected actions. A preview never counts as a placed order. Clarification and refusal are valid where expected. The bulk request tests the budget warning. The two-approval path is exercised separately in the integration suite. The first-turn evaluator does not prove arbitrary follow-up correctness. Latency varies by host. Compute and hosting are excluded from model cost.
+Each request has a fresh test profile. Latency covers the HTTP chat request through the last streamed event, excluding user creation and the independent order-history check. The evaluator checks dish metadata, location, availability, diet, allergens, budget, requested ETA and expected actions. A preview never counts as a placed order. Clarification and refusal are valid where expected. The bulk request tests the budget warning. The two-approval path is exercised separately in the integration suite. The isolated tests also cover stale checkout buttons, new allergy declarations, negated cancellation, time-aware recommendations, true minimum price and model output validation. The first-turn evaluator does not prove arbitrary follow-up correctness. Latency varies by host. Compute and hosting are excluded from model cost.
 
 **What failed.** Cases 15 and 29 ask for chicken biryani in Delhi and Pune. Cases 20 and 34 request a dessert under ₹150 in Mumbai and Hyderabad. Those city/category combinations are absent. Genie asks before substituting and these four remain exact-task failures. Another quality issue surfaced in case 35, where a constraint-compliant peanut sweet ranked first for dinner. Meal ranking now prefers savoury options and the new run returns Jeera Rice. Restaurant descriptions are excluded before search. A direct test covers the injected R007 record because the named restaurant in sample 6 is absent.
 
@@ -95,4 +108,4 @@ The included free configuration is for demos. [Render Free](https://render.com/d
 
 ## Scope
 
-Genie uses deterministic conversation rules and a local TF-IDF dish matcher. It supports bounded ordering language and does not call a hosted LLM. Review [ARCHITECTURE.md](ARCHITECTURE.md) for the exact constraints, assumptions and production limitations. Catalogue tags cannot guarantee real-world allergy safety.
+Genie uses deterministic conversation rules and a local TF-IDF dish matcher. It supports bounded ordering language and does not call a hosted LLM in the default deployment. Review [ARCHITECTURE.md](ARCHITECTURE.md) for the exact constraints, assumptions and production limitations. Catalogue tags cannot guarantee real-world allergy safety.

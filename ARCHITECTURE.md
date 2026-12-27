@@ -28,12 +28,14 @@ The FastAPI app and FastMCP server run in one Python process. A normal turn open
 
 ## How Genie decides
 
-Genie combines deterministic intent and slot extraction with a local nearest-neighbour dish index. The index computes cosine similarity on TF-IDF-weighted character trigrams. A misspelling above the similarity threshold produces selectable suggestions. Exact menu names, cuisine, spice, quantity, budget, ETA and allergy phrases become tool arguments. The planner is deliberately bounded and does not have general LLM reasoning.
+Genie combines deterministic intent and slot extraction with a local nearest-neighbour dish index. The index computes cosine similarity on TF-IDF-weighted character trigrams. A misspelling above the similarity threshold produces selectable suggestions. Exact menu names, cuisine, spice, quantity, budget, ETA and allergy phrases become tool arguments. The default planner is bounded. For unrecognized cravings, groq_search.py can optionally request one catalogue search from Groq. That path is disabled unless the server has GROQ_API_KEY. Parsed arguments are restricted to actual dish and cuisine names. No model response can enter a write tool or the approval branch. The optional model only proposes matches for user selection. Provider calls use a four-second HTTP timeout and fall back to a question on errors.
 
 1. An exact affirmative with a pending preview enters the approval path. Other turns discard conversational approval. A new chat clears pending approval but keeps the cart.
 2. A missing item reference or vague request gets one question. Search requests show options. A concrete order can add a matching dish and preview it. Missing matches require user selection before substitution.
 3. A quantity change uses an absolute quantity. A swap removes the old line and validates the proposed cart inside one transaction. If validation fails, the original cart survives. The latest order supports “my usual”, with normal validation and preview.
 4. Restaurant rating determines search order. Dish rating, ETA and price rank matches within a restaurant. Meal searches prefer savoury options over desserts. Spicy means level 4–5. A less-spicy replacement must be below the original level.
+5. Explicit price or ETA sorting happens before the per-restaurant top-five cutoff. For a time-based recommendation, the planner uses IST and favours breakfast dishes from 05:00, lunch from 11:00, snacks from 16:00 and dinner from 19:00. The time preference never overrides eligibility.
+6. A new exclusion can block review of an existing cart. The user must remove or swap conflicting items. The browser attaches a random review reference to each chat approval. The planner compares this with the current preview so a stale tab cannot approve another tab’s updated total. The reference has no authority at the commerce endpoint. Raw chat API clients should echo review_ref with their yes. For backwards compatibility, requests omitting the field refer to the latest pending preview.
 
 ## Rules that hold even for direct MCP calls
 

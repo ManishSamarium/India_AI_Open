@@ -54,6 +54,7 @@ def search_restaurants(
     diet: Literal["veg", "nonveg", "eggetarian", "jain"] = "nonveg",
     exclude_allergens: list[str] | None = None,
     open_only: bool = True,
+    sort_by: Literal["rating", "price", "eta"] = "rating",
     restaurant_id: str | None = None,
 ) -> Search:
     """Search the user's city by dish, restaurant or cuisine. Profile rules always apply. Returns up to five matching dishes per restaurant, with total ETA in minutes."""
@@ -91,6 +92,10 @@ def search_restaurants(
                 matches.append(d)
         if matches:
             matches.sort(key=lambda x: (-x.rating, x.eta_minutes, x.price))
+            if sort_by == "price":
+                matches.sort(key=lambda x: x.price)
+            if sort_by == "eta":
+                matches.sort(key=lambda x: x.eta_minutes)
             results.append(
                 Restaurant(
                     **r,
@@ -99,7 +104,12 @@ def search_restaurants(
                     matches=matches[:5],
                 )
             )
-    return Search(restaurants=sorted(results, key=lambda r: (-r.rating, r.eta_minutes)))
+    results.sort(key=lambda r: (-r.rating, r.eta_minutes))
+    if sort_by == "price":
+        results.sort(key=lambda r: r.matches[0].price)
+    if sort_by == "eta":
+        results.sort(key=lambda r: r.eta_minutes)
+    return Search(restaurants=results)
 
 
 @mcp.tool()

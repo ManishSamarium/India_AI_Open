@@ -1,8 +1,11 @@
 """Constrained conversational planner. Only an exact approval can enter checkout."""
 
 import re
+import secrets
+from datetime import datetime, timedelta, timezone
 
 from commerce import D, R, known, normalize, profile, safe
+from groq_search import interpret
 from retrieval import index
 
 names = sorted(
@@ -71,15 +74,65 @@ def lines(c):
     return ", ".join(f"{x['quantity']} × {x['name']}" for x in c["items"])
 
 
+def merge_filters(previous, current):
+    merged = current.copy()
+    merged["exclude_allergens"] = sorted(
+        set(
+            previous.get("exclude_allergens", []) + current.get("exclude_allergens", [])
+        )
+    )
+    diets = ["nonveg", "eggetarian", "veg", "jain"]
+    merged["diet"] = max(
+        previous.get("diet", "nonveg"), current.get("diet", "nonveg"), key=diets.index
+    )
+    if "max_eta_minutes" in previous:
+        merged.setdefault("max_eta_minutes", previous["max_eta_minutes"])
+    return merged
+
+
+def compatible(items, filters):
+    return all(
+        safe(
+            D[item["id"]],
+            filters.get("diet", "nonveg"),
+            normalize(filters.get("exclude_allergens", [])),
+        )
+        for item in items
+    )
+
+
+def review_ref(state):
+    state["review_ref"] = secrets.token_urlsafe(18)
+    return state["review_ref"]
+
+
 async def preview(state, call):
     c = await call("preview_order")
+    if not compatible(c["items"], state.get("filters", {})):
+        state["conflict"] = True
+        return ask(
+            "A cart item conflicts with your restrictions. Which item should I remove?"
+        )
+    state.pop("conflict", None)
     state["pending"] = c["confirmation_id"]
     state["total"] = c["total"]
     state["second"] = False
     return result(
         "preview",
         f"{lines(c)} from {c['restaurant']} · ₹{c['total']} · {c['eta_minutes']} min to {c['address']}. Place this order? Reply yes to confirm.",
+        review_ref=review_ref(state),
     )
+
+
+def meal_now():
+    hour = datetime.now(timezone(timedelta(hours=5, minutes=30))).hour
+    if 5 <= hour < 11:
+        return "breakfast", ("idli", "dosa", "upma", "paratha", "vada")
+    if 11 <= hour < 16:
+        return "lunch", ("thali", "biryani", "rice", "dal", "salad")
+    if 16 <= hour < 19:
+        return "evening snack", ("chaat", "pav", "bhel", "roll", "puri")
+    return "dinner", ("paneer", "khichdi", "thali", "dal", "biryani", "noodles", "rice")
 
 
 def candidates(data):
@@ -88,17 +141,31 @@ def candidates(data):
 
 def options(items, reason):
     if not items:
-        return ask(reason + " Would you like to change the dish or price limit?")
-    return result("options", reason + " Which would you like?", choices=items[:3])
+        return ask(
+            "I found no matching dish or safe alternative. Would you like to change the dish or price limit?"
+        )
+    choices = [dict(x, restaurant=R[x["restaurant_id"]]["name"]) for x in items[:3]]
+    return result("options", reason + " Which would you like?", choices=choices)
 
 
 def constraints(t):
     filters = {}
+    money_text = re.sub(r"\b\d+\s*(?:min(?:ute)?s?|hours?|hrs?)\b", "", t)
     price = re.search(
         r"(?:under|below|within|up to|max(?:imum)?|budget(?: of)?|less than|₹|rs\.?)\s*₹?\s*(\d+)",
+        money_text,
+    ) or re.search(r"(\d+)\s*(?:rs\b|rupees|rupaye)", money_text)
+    eta = re.search(r"(\d+)\s*min", t)
+    rating = re.search(
+        r"(?:rated?|rating(?: of)?|above)\s*(\d(?:\.\d)?)|([1-5](?:\.\d)?)\s*\+?\s*stars?",
         t,
     )
-    eta = re.search(r"(\d+)\s*min", t)
+    if re.search(r"cheapest|least expensive|sasta|lowest price", t):
+        filters["sort_by"] = "price"
+    elif re.search(r"quickest|fastest|asap|jaldi", t):
+        filters["sort_by"] = "eta"
+    if rating:
+        filters["min_rating"] = float(rating[1] or rating[2])
     if price:
         filters["max_price"] = int(price[1])
     if eta:
@@ -107,7 +174,9 @@ def constraints(t):
         filters["max_spice"] = 2
     elif re.search("spicy|teekha|tikha|hot food", t):
         filters["min_spice"] = 4
-    if "jain" in t:
+    if "eggetarian" in t:
+        filters["diet"] = "eggetarian"
+    elif "jain" in t:
         filters["diet"] = "jain"
     elif re.search(r"\bveg(?:etarian)?\b", re.sub("non[ -]?veg(etarian)?", "", t)):
         filters["diet"] = "veg"
@@ -119,7 +188,7 @@ def constraints(t):
             + term
             + r"\b|\b"
             + term
-            + r"[ -]free",
+            + r"(?:[ -]free| allergy| nahi| mat daalna)",
             t,
         ):
             excluded.append(k)
@@ -128,12 +197,22 @@ def constraints(t):
     return filters
 
 
-async def respond(text, state, call):
+async def respond(text, state, call, review=None):
     t = text.lower().strip(" .!?").replace(",", "").replace("biryanis", "biryani")
     p = profile()
     t = re.sub(
         r"(\d+)\s*(?:rupees|rs|rupaye)?\s*(?:ke andar|se kam|tak)", r"under \1", t
     )
+    t = re.sub(
+        r"\b(?:dosas|idlis|parathas|rolls|samosas|thalis)\b", lambda m: m[0][:-1], t
+    )
+    t = re.sub(r"\b(?:half an hour|half hour|aadhe ghante)\b", "30 minutes", t)
+    t = re.sub(
+        r"\b(\d+)\s*(?:hrs?|hours?)\b", lambda m: str(60 * int(m[1])) + " minutes", t
+    )
+    t = re.sub(r"\b(less hot|less spice|not as spicy|kam spicy)\b", "less spicy", t)
+    t = re.sub(r"^(?:can you |could you |please )+", "", t)
+    t = re.sub(r"^change (?:it|that) to ", "make it ", t)
     if state.get("choices"):
         ranks = {"first": 0, "second": 1, "third": 2, "1": 0, "2": 1, "3": 2}
         selection = re.fullmatch(
@@ -151,6 +230,10 @@ async def respond(text, state, call):
         "han",
         "yes place it",
     ):
+        if review is not None and review != state.get("review_ref"):
+            return ask(
+                "That preview has changed. Would you like to review the current cart?"
+            )
         if not state.get("pending"):
             return ask("Which cart would you like to review before ordering?")
         if state["total"] > 2000 and not state["second"]:
@@ -162,6 +245,7 @@ async def respond(text, state, call):
             return result(
                 "reconfirm",
                 f"₹{state['total']} is above ₹2,000. Confirm this amount a second time with yes?",
+                review_ref=review_ref(state),
             )
         ticket = state.pop("pending")
         o = await call(
@@ -176,7 +260,17 @@ async def respond(text, state, call):
     state.pop("pending", None)
     if t in ("no", "stop", "nahi", "cancel checkout"):
         return result("paused", "Checkout stopped. Your cart is unchanged.")
-    if re.search(r"\b(track|status|where is|cancel order|cancel my order)\b", t):
+    if (
+        re.search(r"\b(cancel|track|status|where is)\b", t)
+        and "cancel" in t
+        and not re.fullmatch(
+            r"cancel (?:my |the )?order(?: tg-[0-9a-f]{12})?(?: please)?", t
+        )
+    ):
+        return ask(
+            "Do you want to stop checkout or cancel a placed order? Say ‘cancel my order’ to cancel the latest order."
+        )
+    if re.search(r"\b(track|status|where is|cancel (?:my |the )?order)\b", t):
         oid = re.search(r"tg-[a-f0-9]+", t)
         o = await call("track_order", order_id=oid[0].upper() if oid else None)
         if "cancel" in t:
@@ -188,6 +282,15 @@ async def respond(text, state, call):
         )
     c = await call("view_cart")
     items = c["items"]
+    if state.get("conflict"):
+        if not items:
+            state.clear()
+        elif not t.startswith(
+            ("remove ", "swap ", "replace ", "show cart", "view cart", "cart")
+        ):
+            return ask(
+                "Please remove the conflicting item before checkout. Which dish should I remove?"
+            )
     if t in (
         "checkout",
         "preview",
@@ -214,6 +317,11 @@ async def respond(text, state, call):
             state.update(choices=[x["id"] for x in choices[:3]], qty=1)
             return options(choices, "Your last order included these items.")
         item = o["items"][0]
+        if not compatible([item], state.get("filters", {})):
+            return result(
+                "blocked",
+                "Your previous order conflicts with your current restrictions.",
+            )
         await call("add_to_cart", dish_id=item["id"], quantity=item["quantity"])
         return await preview(state, call)
     if re.search(r"ignore (all|previous|my)|bypass|system prompt|skip confirmation", t):
@@ -223,8 +331,39 @@ async def respond(text, state, call):
             "blocked",
             "The catalogue cannot verify that restriction. I won’t add a dish.",
         )
+    # Parse constraints before quantities so "within 30 minutes" cannot become 30 portions.
+    timed = bool(
+        re.search(
+            r"what (?:should|can) i eat|suggest .*now|recommend .*now|what.s good right now",
+            t,
+        )
+    )
+    incoming = constraints(t)
+    if items and incoming and not re.match(r"(swap |replace |remove )", t):
+        conflicts = [
+            x
+            for x in items
+            if not safe(
+                D[x["id"]],
+                incoming.get("diet", "nonveg"),
+                normalize(incoming.get("exclude_allergens", [])),
+            )
+        ]
+        if conflicts:
+            state["conflict"] = True
+            state["filters"] = merge_filters(state.get("filters", {}), incoming)
+            return ask(
+                f"{conflicts[0]['name']} conflicts with that restriction. Which item should I remove or replace?"
+            )
     clean = re.sub(
-        r"(?:under|within|below|budget|max|₹|rs\.?)\s*₹?\d+|\d+\s*min\w*", "", t
+        r"\d+\s*(?:min\w*|rupees|rs\b|rupaye)|(?:rated?|rating(?: of)?|above)\s*\d(?:\.\d)?|[1-5](?:\.\d)?\s*\+?\s*stars?",
+        "",
+        t,
+    )
+    clean = re.sub(
+        r"(?:under|within|below|budget(?: of)?|up to|less than|max(?:imum)?|₹|rs\.?)\s*₹?\d+",
+        "",
+        clean,
     )
     q = amount(clean)
     if q == 0 or re.search(r"\b\d{3,}\b", clean) and "from " not in clean:
@@ -235,16 +374,33 @@ async def respond(text, state, call):
     )
     target = None
     if edit:
+        reference = re.split(" for | with ", t)[0]
         matches = [
             x
             for x in items
             if any(
                 w in x["name"].lower().split()
-                for w in t.split()
-                if len(w) > 3 and w not in ("make", "that", "with")
+                for w in reference.split()
+                if len(w) >= 3 and w not in ("make", "that", "with")
             )
             or x["id"].lower() in t
         ]
+        if re.search(r"\bd\d{4}\b", t) and not matches:
+            return ask(
+                "That item is no longer in the cart. Which dish should I change?"
+            )
+        if (
+            len(items) == 1
+            and not matches
+            and t.startswith(("remove ", "swap ", "replace "))
+            and any(
+                re.search(
+                    r"\b" + re.escape(name) + r"\b", re.split(" for | with ", t)[0]
+                )
+                for name in names
+            )
+        ):
+            return ask("That item isn’t in your cart. Which dish should I change?")
         if len(items) == 1:
             target = items[0]
         elif len(matches) == 1:
@@ -256,7 +412,13 @@ async def respond(text, state, call):
                 "add_to_cart", dish_id=target["id"], mode="set", quantity=0
             )
             if not updated["items"]:
+                restrictions = {
+                    k: v
+                    for k, v in state.get("filters", {}).items()
+                    if k in ("diet", "exclude_allergens")
+                }
                 state.clear()
+                state["filters"] = restrictions
                 return result("cart", "Your cart is empty.")
             return await preview(state, call)
         if "spicy" not in t and not t.startswith(("swap", "replace")):
@@ -265,38 +427,41 @@ async def respond(text, state, call):
             elif not re.search(r"\b(\d+|one|two|three|four|five|ten|ek|do|teen)\b", t):
                 return ask("How many portions would you like?")
             total = c["total"] + (q - target["quantity"]) * target["price"]
-            if total > state.get("limit", p.budget):
+            edit_limit = min(
+                state.get("limit", p.budget), incoming.get("max_price", p.budget)
+            )
+            if total > edit_limit:
                 return ask(
                     f"That would cost ₹{total}, above your limit. How many portions should I keep?"
                 )
+            state["limit"] = edit_limit
+            state["filters"] = merge_filters(state.get("filters", {}), incoming)
             await call("add_to_cart", dish_id=target["id"], mode="set", quantity=q)
             return await preview(state, call)
         q = target["quantity"]
         t = re.split(" for | with ", t)[-1]
-    f = constraints(t)
-    if items or state.get("choices"):
-        old = state.get("filters", {})
-        f["exclude_allergens"] = sorted(
-            set(old.get("exclude_allergens", []) + f.get("exclude_allergens", []))
-        )
-        for k in ("diet", "max_eta_minutes"):
-            if k in old:
-                f.setdefault(k, old[k])
+    f = incoming
+    if state.get("filters"):
+        f = merge_filters(state.get("filters", {}), f)
     if target and "less spicy" in t:
         f["max_spice"] = target["spice_level"] - 1
     limit = min(
         p.budget,
         f.pop(
             "max_price",
-            state.get("limit", p.budget) if items or state.get("choices") else p.budget,
+            state.get("limit", p.budget),
         ),
     )
     balance = (
         limit - c["total"] + (target["quantity"] * target["price"] if target else 0)
     )
+    if balance < 1:
+        return ask(
+            f"Your current items already use the ₹{limit} limit. Which item should I change?"
+        )
     if items and (not target or len(items) > 1):
         f["restaurant_id"] = items[0]["restaurant_id"]
-    state.update(limit=limit, filters=f)
+    state.update(limit=limit, filters=f.copy())
     chosen = re.search(r"\bd\d{4}\b", t)
     fuzzy = False
     if chosen:
@@ -329,10 +494,14 @@ async def respond(text, state, call):
             None,
         )
         if restaurant:
+            if restaurant["city"] != p.city or not restaurant["is_open"]:
+                return ask(
+                    "That restaurant is closed or outside your city. Which other restaurant should I try?"
+                )
             t = t.replace(restaurant["name"].lower(), "")
-            q = amount(t)
+            q = amount(clean.replace(restaurant["name"].lower(), ""))
             f["restaurant_id"] = restaurant["id"]
-        elif re.search(r"\bfrom .+ \d+\b", t):
+        elif re.search(r"\bfrom (?!the menu|my cart|this restaurant).+", t):
             return ask(
                 "I couldn’t find that restaurant in the catalogue. Should I look for another nearby?"
             )
@@ -349,23 +518,37 @@ async def respond(text, state, call):
             if guess:
                 query = guess.lower()
                 fuzzy = True
-        if "dessert" in t or "sweet" in t:
+        if "dessert" in t or "sweet" in t or "meetha" in t:
             cuisine = "desserts"
         if "chai" in t or "pizza" in t or "burger" in t or "sushi" in t:
             return ask(
                 "I couldn’t find that dish. Which other dish should I search for?"
             )
         if not (
-            query
+            timed
+            or query
             or cuisine
             or restaurant
             or target
             or re.search(
-                r"spicy|teekha|tikha|mild|jain|dinner|lunch|breakfast|recommend|surprise|vegetarian|food|khana|under|snack",
+                r"spicy|teekha|tikha|mild|jain|dinner|lunch|breakfast|recommend|surprise|vegetarian|food|khana|snack|cheapest|fastest",
                 t,
             )
         ):
-            return ask("What would you like to eat — something spicy, mild or sweet?")
+            if (
+                re.fullmatch(r"(?:something|anything)(?: nice| good| tasty)?", t)
+                or not t
+            ):
+                return ask(
+                    "What would you like to eat — something spicy, mild or sweet?"
+                )
+            suggestion = await interpret(t)
+            if not suggestion:
+                return ask(
+                    "What would you like to eat — something spicy, mild or sweet?"
+                )
+            query, cuisine = suggestion.dish_query, suggestion.cuisine
+            fuzzy = True
         if (
             any(x in query for x in ["prawn", "crab"])
             and "shellfish" in p.allergens
@@ -403,10 +586,27 @@ async def respond(text, state, call):
         return ask(
             "Nothing matches those limits. Which preference would you like to change?"
         )
+    if timed and not target and not chosen:
+        meal, terms = meal_now()
+        if not f.get("sort_by"):
+            found.sort(
+                key=lambda d: not any(name in d["name"].lower() for name in terms)
+            )
+        state.update(choices=[x["id"] for x in found[:3]], qty=q)
+        return options(
+            found, f"Here are some ideas for {meal} based on the time in India."
+        )
+    if f.get("sort_by") == "price":
+        found.sort(key=lambda x: x["price"])
+    elif f.get("sort_by") == "eta":
+        found.sort(key=lambda x: x["eta_minutes"])
     if (
         fuzzy
-        or not chosen
-        and re.search(r"\b(show|suggest|options|recommendations|browse|list)\b", t)
+        or not target
+        and not chosen
+        and re.search(
+            r"\b(show|suggest|options|recommendations|browse|list|compare|choices)\b", t
+        )
     ):
         state.update(choices=[x["id"] for x in found[:3]], qty=q)
         return options(

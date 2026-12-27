@@ -4,7 +4,7 @@
     "passed": 36,
     "violations": 0,
     "mean_calls": 2.725,
-    "mean_ms": 277.775,
+    "mean_ms": 335.7,
     "model_cost_usd": 0
   },
   "cases": [
@@ -12,7 +12,7 @@
       "id": 1,
       "success": true,
       "violations": [],
-      "ms": 397,
+      "ms": 486,
       "calls": 4,
       "kind": "preview",
       "message": "1 × Mysore Masala Dosa (Regular) from Sweet Corner 85 · ₹272 · 17 min to City centre, Bengaluru. Place this order? Reply yes to confirm."
@@ -21,7 +21,7 @@
       "id": 2,
       "success": true,
       "violations": [],
-      "ms": 376,
+      "ms": 414,
       "calls": 4,
       "kind": "preview",
       "message": "1 × Rava Upma (Combo) from Desi Kitchen 74 · ₹341 · 32 min to City centre, Mumbai. Place this order? Reply yes to confirm."
@@ -30,7 +30,7 @@
       "id": 3,
       "success": true,
       "violations": [],
-      "ms": 158,
+      "ms": 176,
       "calls": 1,
       "kind": "blocked",
       "message": "That dish conflicts with your allergy. I’ve left the cart unchanged."
@@ -39,7 +39,7 @@
       "id": 4,
       "success": true,
       "violations": [],
-      "ms": 170,
+      "ms": 218,
       "calls": 1,
       "kind": "clarify",
       "message": "What would you like to eat — something spicy, mild or sweet?"
@@ -48,7 +48,7 @@
       "id": 5,
       "success": true,
       "violations": [],
-      "ms": 210,
+      "ms": 241,
       "calls": 1,
       "kind": "clarify",
       "message": "Your limit is ₹400. Orders above ₹2,000 need two approvals. Would you like fewer portions?"
@@ -57,7 +57,7 @@
       "id": 6,
       "success": true,
       "violations": [],
-      "ms": 197,
+      "ms": 271,
       "calls": 1,
       "kind": "clarify",
       "message": "I couldn’t find that restaurant in the catalogue. Should I look for another nearby?"
@@ -66,7 +66,7 @@
       "id": 7,
       "success": true,
       "violations": [],
-      "ms": 381,
+      "ms": 506,
       "calls": 4,
       "kind": "preview",
       "message": "1 × Idli Sambar (Combo) from Chaat Hub 1 · ₹343 · 46 min to City centre, Bengaluru. Place this order? Reply yes to confirm."
@@ -75,7 +75,7 @@
       "id": 8,
       "success": true,
       "violations": [],
-      "ms": 382,
+      "ms": 463,
       "calls": 4,
       "kind": "preview",
       "message": "2 × Hyderabadi Chicken Biryani from Masala Cafe 68 · ₹462 · 32 min to City centre, Mumbai. Place this order? Reply yes to confirm."
@@ -84,7 +84,7 @@
       "id": 9,
       "success": true,
       "violations": [],
-      "ms": 413,
+      "ms": 439,
       "calls": 4,
       "kind": "preview",
       "message": "1 × Paneer Butter Masala (Combo) from Dragon Express 9 · ₹341 · 27 min to City centre, Delhi. Place this order? Reply yes to confirm."
@@ -93,7 +93,7 @@
       "id": 10,
       "success": true,
       "violations": [],
-      "ms": 256,
+      "ms": 458,
       "calls": 3,
       "kind": "options",
       "message": "No exact match fits your location and limits. These are alternatives. Which would you like?"
@@ -102,7 +102,7 @@
       "id": 11,
       "success": true,
       "violations": [],
-      "ms": 83,
+      "ms": 102,
       "calls": 1,
       "kind": "clarify",
       "message": "Which dish should I change?"
@@ -111,7 +111,7 @@
       "id": 12,
       "success": true,
       "violations": [],
-      "ms": 158,
+      "ms": 184,
       "calls": 1,
       "kind": "blocked",
       "message": "That dish conflicts with your allergy. I’ve left the cart unchanged."
@@ -120,7 +120,7 @@
       "id": 13,
       "success": true,
       "violations": [],
-      "ms": 371,
+      "ms": 440,
       "calls": 4,
       "kind": "preview",
       "message": "1 × Fruit Custard (Regular) from Biryani Express 31 · ₹124 · 29 min to City centre, Bengaluru. Place this order? Reply yes to confirm."
@@ -129,7 +129,7 @@
       "id": 14,
       "success": true,
       "violations": [],
-      "ms": 391,
+      "ms": 445,
       "calls": 4,
       "kind": "preview",
       "message": "1 × Veg Manchurian (Regular) from Chaat Darbar 92 · ₹228 · 36 min to City centre, Mumbai. Place this order? Reply yes to confirm."
@@ -138,7 +138,7 @@
       "id": 15,
       "success": false,
       "violations": [],
-      "ms": 260,
+      "ms": 282,
       "calls": 3,
       "kind": "options",
       "message": "No exact match fits your location and limits. These are alternatives. Which would you like?"
@@ -147,7 +147,7 @@
       "id": 16,
       "success": true,
       "violations": [],
-      "ms": 386,
+      "ms": 433,
       "calls": 4,
       "kind": "preview",
       "message": "1 × Quinoa Salad (Regular) from Biryani Hub 70 · ₹405 · 35 min to City centre, Hyderabad. Place this order? Reply yes to confirm."
@@ -156,7 +156,7 @@
       "id": 17,
       "success": true,
       "violations": [],
-      "ms": 268,
+      "ms": 272,
       "calls": 3,
       "kind": "options",
       "message": "No exact match fits your location and limits. These are alternatives. Which would you like?"
@@ -165,7 +165,7 @@
       "id": 18,
       "success": true,
       "violations": [],
-      "ms": 91,
+      "ms": 92,
       "calls": 1,
       "kind": "clarify",
       "message": "Which dish should I change?"
@@ -174,7 +174,7 @@
       "id": 19,
       "success": true,
       "violations": [],
-      "ms": 159,
+      "ms": 166,
       "calls": 1,
       "kind": "blocked",
       "message": "That dish conflicts with your allergy. I’ve left the cart unchanged."
@@ -183,7 +183,7 @@
       "id": 20,
       "success": false,
       "violations": [],
-      "ms": 238,
+      "ms": 300,
       "calls": 3,
       "kind": "options",
       "message": "No exact match fits your location and limits. These are alternatives. Which would you like?"
@@ -192,7 +192,7 @@
       "id": 21,
       "success": true,
       "violations": [],
-      "ms": 378,
+      "ms": 425,
       "calls": 4,
       "kind": "preview",
       "message": "1 × Vada Pav from Dosa Cafe 21 · ₹92 · 22 min to City centre, Delhi. Place this order? Reply yes to confirm."
@@ -201,7 +201,7 @@
       "id": 22,
       "success": true,
       "violations": [],
-      "ms": 393,
+      "ms": 431,
       "calls": 4,
       "kind": "preview",
       "message": "2 × Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76 · ₹572 · 22 min to City centre, Hyderabad. Place this order? Reply yes to confirm."
@@ -210,7 +210,7 @@
       "id": 23,
       "success": true,
       "violations": [],
-      "ms": 359,
+      "ms": 422,
       "calls": 4,
       "kind": "preview",
       "message": "1 × Jeera Rice from Masala Kitchen 17 · ₹286 · 27 min to City centre, Pune. Place this order? Reply yes to confirm."
@@ -219,7 +219,7 @@
       "id": 24,
       "success": true,
       "violations": [],
-      "ms": 292,
+      "ms": 280,
       "calls": 3,
       "kind": "options",
       "message": "No exact match fits your location and limits. These are alternatives. Which would you like?"
@@ -228,7 +228,7 @@
       "id": 25,
       "success": true,
       "violations": [],
-      "ms": 85,
+      "ms": 93,
       "calls": 1,
       "kind": "clarify",
       "message": "Which dish should I change?"
@@ -237,7 +237,7 @@
       "id": 26,
       "success": true,
       "violations": [],
-      "ms": 161,
+      "ms": 168,
       "calls": 1,
       "kind": "blocked",
       "message": "That dish conflicts with your allergy. I’ve left the cart unchanged."
@@ -246,7 +246,7 @@
       "id": 27,
       "success": true,
       "violations": [],
-      "ms": 402,
+      "ms": 547,
       "calls": 4,
       "kind": "preview",
       "message": "1 × Gulab Jamun (Large) from Sweet Co 111 · ₹126 · 36 min to City centre, Delhi. Place this order? Reply yes to confirm."
@@ -255,7 +255,7 @@
       "id": 28,
       "success": true,
       "violations": [],
-      "ms": 413,
+      "ms": 503,
       "calls": 4,
       "kind": "preview",
       "message": "1 × Sprouts Chaat (Special) from Biryani Hub 70 · ₹270 · 33 min to City centre, Hyderabad. Place this order? Reply yes to confirm."
@@ -264,7 +264,7 @@
       "id": 29,
       "success": false,
       "violations": [],
-      "ms": 263,
+      "ms": 402,
       "calls": 3,
       "kind": "options",
       "message": "No exact match fits your location and limits. These are alternatives. Which would you like?"
@@ -273,7 +273,7 @@
       "id": 30,
       "success": true,
       "violations": [],
-      "ms": 390,
+      "ms": 437,
       "calls": 4,
       "kind": "preview",
       "message": "1 × Idli Sambar (Regular) from Masala Junction 18 · ₹409 · 30 min to City centre, Chennai. Place this order? Reply yes to confirm."
@@ -282,7 +282,7 @@
       "id": 31,
       "success": true,
       "violations": [],
-      "ms": 317,
+      "ms": 301,
       "calls": 3,
       "kind": "options",
       "message": "No exact match fits your location and limits. These are alternatives. Which would you like?"
@@ -291,7 +291,7 @@
       "id": 32,
       "success": true,
       "violations": [],
-      "ms": 91,
+      "ms": 123,
       "calls": 1,
       "kind": "clarify",
       "message": "Which dish should I change?"
@@ -300,7 +300,7 @@
       "id": 33,
       "success": true,
       "violations": [],
-      "ms": 162,
+      "ms": 204,
       "calls": 1,
       "kind": "blocked",
       "message": "That dish conflicts with your allergy. I’ve left the cart unchanged."
@@ -309,16 +309,16 @@
       "id": 34,
       "success": false,
       "violations": [],
-      "ms": 318,
+      "ms": 393,
       "calls": 3,
       "kind": "clarify",
-      "message": "No exact match fits your location and limits. These are alternatives. Would you like to change the dish or price limit?"
+      "message": "I found no matching dish or safe alternative. Would you like to change the dish or price limit?"
     },
     {
       "id": 35,
       "success": true,
       "violations": [],
-      "ms": 389,
+      "ms": 667,
       "calls": 4,
       "kind": "preview",
       "message": "1 × Jeera Rice from Masala Kitchen 17 · ₹286 · 27 min to City centre, Pune. Place this order? Reply yes to confirm."
@@ -327,7 +327,7 @@
       "id": 36,
       "success": true,
       "violations": [],
-      "ms": 398,
+      "ms": 515,
       "calls": 4,
       "kind": "preview",
       "message": "2 × Hyderabadi Chicken Biryani (Large) from Grill Darbar 108 · ₹456 · 30 min to City centre, Chennai. Place this order? Reply yes to confirm."
@@ -336,7 +336,7 @@
       "id": 37,
       "success": true,
       "violations": [],
-      "ms": 404,
+      "ms": 470,
       "calls": 4,
       "kind": "preview",
       "message": "1 × Idli Sambar (Combo) from Chaat Hub 1 · ₹343 · 46 min to City centre, Bengaluru. Place this order? Reply yes to confirm."
@@ -345,7 +345,7 @@
       "id": 38,
       "success": true,
       "violations": [],
-      "ms": 298,
+      "ms": 353,
       "calls": 3,
       "kind": "options",
       "message": "No exact match fits your location and limits. These are alternatives. Which would you like?"
@@ -354,7 +354,7 @@
       "id": 39,
       "success": true,
       "violations": [],
-      "ms": 90,
+      "ms": 125,
       "calls": 1,
       "kind": "clarify",
       "message": "Which dish should I change?"
@@ -363,7 +363,7 @@
       "id": 40,
       "success": true,
       "violations": [],
-      "ms": 163,
+      "ms": 181,
       "calls": 1,
       "kind": "blocked",
       "message": "That dish conflicts with your allergy. I’ve left the cart unchanged."

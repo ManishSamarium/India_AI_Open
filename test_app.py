@@ -166,6 +166,130 @@ class Checks(unittest.TestCase):
             self.chat("first one")["cart"]["items"][0]["id"], opts["choices"][0]["id"]
         )
 
+    def test_stale_browser_preview(self):
+        old = self.chat("order dosa")["review_ref"]
+        new = self.chat("checkout")["review_ref"]
+        self.assertNotEqual(old, new)
+        res = self.client.post(
+            "/api/chat", headers=self.a, json={"text": "yes", "review_ref": old}
+        )
+        self.assertEqual(json.loads(res.text.splitlines()[-1])["kind"], "clarify")
+        self.assertFalse(self.client.get("/api/orders", headers=self.a).json())
+        res = self.client.post(
+            "/api/chat", headers=self.a, json={"text": "yes", "review_ref": new}
+        )
+        self.assertEqual(json.loads(res.text.splitlines()[-1])["kind"], "placed")
+
+    def test_late_allergy(self):
+        self.assertEqual(self.chat("order paneer")["kind"], "preview")
+        self.assertEqual(self.chat("I am allergic to milk")["kind"], "clarify")
+        self.assertEqual(self.chat("checkout")["kind"], "clarify")
+        self.assertEqual(self.chat("yes")["kind"], "clarify")
+        self.assertFalse(self.chat("remove paneer")["cart"]["items"])
+        self.assertFalse(self.chat("order paneer")["cart"]["items"])
+
+    def test_eta_is_not_money_or_quantity(self):
+        for text in (
+            "order a dosa within 30 minutes under 350 rupees",
+            "order dosa in half an hour",
+        ):
+            self.a = self.fresh()
+            r = self.chat(text)
+            self.assertEqual(r["kind"], "preview", r)
+            self.assertLessEqual(r["cart"]["eta_minutes"], 30)
+            self.assertEqual(r["cart"]["items"][0]["quantity"], 1)
+
+    def test_actual_cheapest(self):
+        r = self.chat("show cheapest dosas")
+        self.assertEqual(r["kind"], "options", r)
+        prices = [
+            d["price"]
+            for rid, restaurant in R.items()
+            if restaurant["city"] == "Bengaluru" and restaurant["is_open"]
+            for d in menus[rid]
+            if "dosa" in d["name"].lower() and d["veg_type"] == "veg"
+        ]
+        self.assertEqual(r["choices"][0]["price"], min(prices))
+        self.assertFalse(r["cart"]["items"])
+
+    def test_negated_cancel(self):
+        oid = self.tool("place_order", confirmation_id=self.ticket())["order_id"]
+        self.chat("do not cancel my order")
+        self.assertNotEqual(
+            self.tool("track_order", order_id=oid)["status"], "CANCELLED"
+        )
+
+    def test_unavailable_restaurant(self):
+        self.assertEqual(
+            self.chat("order dosa from Unknown Kitchen")["kind"], "clarify"
+        )
+        self.assertEqual(
+            self.chat("order from " + R["R013"]["name"])["kind"], "clarify"
+        )
+        self.assertFalse(self.tool("view_cart")["items"])
+
+    def test_groq_only_proposes_search(self):
+        from groq_search import Suggestion
+
+        with patch(
+            "genie.interpret", return_value=Suggestion(dish_query="Masala Dosa")
+        ):
+            res = self.chat("a crispy fermented crepe")
+        self.assertEqual(res["kind"], "options")
+        self.assertFalse(res["cart"]["items"])
+        self.assertEqual(self.chat("yes")["kind"], "clarify")
+
+    def test_provider_rejects_mutations_and_invented_names(self):
+        import asyncio
+        import httpx
+        from groq_search import interpret
+
+        for tool, query, expected in [
+            ("place_order", "Masala Dosa", False),
+            ("search_restaurants", "Fake Dish", False),
+            ("search_restaurants", "Masala Dosa", True),
+        ]:
+            response = httpx.Response(
+                200,
+                request=httpx.Request("POST", "https://example.org"),
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "tool_calls": [
+                                    {
+                                        "function": {
+                                            "name": tool,
+                                            "arguments": json.dumps(
+                                                {"dish_query": query}
+                                            ),
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+            )
+            with (
+                patch.dict(os.environ, {"GROQ_API_KEY": "mock"}),
+                patch("httpx.AsyncClient.post", return_value=response),
+            ):
+                self.assertEqual(bool(asyncio.run(interpret("crepe"))), expected)
+
+    def test_time_aware_suggestions(self):
+        with patch("genie.meal_now", return_value=("breakfast", ("dosa", "idli"))):
+            res = self.chat("what should I eat right now?")
+        self.assertEqual(res["kind"], "options", res)
+        self.assertIn("breakfast", res["message"])
+        self.assertFalse(res["cart"]["items"])
+
+    def test_tighter_budget_on_edit(self):
+        self.ticket()
+        res = self.chat("make it two under 500")
+        self.assertEqual(res["kind"], "clarify")
+        self.assertEqual(res["cart"]["total"], 343)
+
     def test_simulation(self):
         self.tool("place_order", confirmation_id=self.ticket())
         with tx() as con:
