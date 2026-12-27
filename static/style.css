@@ -487,3 +487,30 @@ details {
     display: none;
   }
 }
+.bubble button.pick {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: #312d26;
+  border: 1px solid #eaded2;
+  padding: 13px;
+  background: #fffbf4;
+}
+.bubble .pick small {
+  font-weight: 400;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+.pick b:last-child {
+  color: #ac3b12;
+}
+.bubble button.pick:hover {
+  background: #fff3e6;
+  border-color: #ed9468;
+}
+.bubble details p {
+  font:
+    13px/1.5 Arial,
+    sans-serif;
+  white-space: normal;
+}

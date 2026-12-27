@@ -36,6 +36,7 @@ async function api(path, data, method, signal) {
     body: data ? JSON.stringify(data) : undefined,
     signal,
   });
+  if (res.status === 401 && path === "profile") return null;
   if (!res.ok) {
     let detail = (await res.json()).detail;
     throw Error(
@@ -154,7 +155,8 @@ async function watch() {
     }
   }
 }
-async function send(text) {
+let reviewRef = "";
+async function send(text, previewRef = reviewRef) {
   if (busy || !text.trim()) return;
   busy = true;
   $("side").classList.remove("open");
@@ -172,7 +174,9 @@ async function send(text) {
   box.append(trace, reply);
   let calls = 0;
   try {
-    for await (const event of read(await api("chat", { text }))) {
+    for await (const event of read(
+      await api("chat", { text, review_ref: previewRef }),
+    )) {
       if (event.tool) {
         summary.textContent =
           ++calls +
@@ -180,12 +184,23 @@ async function send(text) {
           (calls > 1 ? "s" : "") +
           " · " +
           event.tool.replaceAll("_", " ");
+        const args = Object.entries(event.arguments)
+          .filter(([, v]) => v != null && String(v) !== "")
+          .map(([key, value]) => key.replaceAll("_", " ") + " = " + value)
+          .join(" · ");
         trace.append(
-          el("p", event.tool + " " + JSON.stringify(event.arguments)),
+          el(
+            "p",
+            calls +
+              ". " +
+              event.tool.replaceAll("_", " ") +
+              (args ? " — " + args : ""),
+          ),
         );
       }
       if (event.delta) reply.textContent += event.delta;
       if (event.message) {
+        reviewRef = event.review_ref || "";
         if (!calls) trace.remove();
         reply.textContent = event.message;
         if (event.cart) renderCart(event.cart);
@@ -193,16 +208,32 @@ async function send(text) {
           button(
             box,
             event.kind === "preview" ? "Yes, confirm" : "Yes, confirm again",
-            () => send("yes"),
+            () => send("yes", event.review_ref),
           );
           button(box, "No", () => send("no"));
         }
-        for (const x of event.choices || [])
-          button(
-            box,
-            x.name + " · ₹" + x.price + " · " + x.eta_minutes + " min",
-            () => send("Add " + x.id),
+        for (const x of event.choices || []) {
+          const pick = button(box, "", () => send("Add " + x.id), "pick");
+          const row = el("div", "", "row");
+          row.append(el("b", x.name), el("b", "₹" + x.price));
+          pick.append(
+            row,
+            el(
+              "small",
+              x.restaurant + " · " + x.eta_minutes + " min · ★ " + x.rating,
+            ),
+            el(
+              "small",
+              (x.jain_friendly ? "Jain-friendly" : x.veg_type) +
+                " · Spice " +
+                x.spice_level +
+                "/5 · " +
+                (x.allergens.length
+                  ? "Contains " + x.allergens.join(", ").replaceAll("_", " ")
+                  : "No listed allergens"),
+            ),
           );
+        }
         if (speak && window.speechSynthesis) {
           speechSynthesis.cancel();
           speechSynthesis.speak(new SpeechSynthesisUtterance(event.message));
@@ -338,13 +369,9 @@ async function init() {
     label.prepend(check);
     $("allergies").append(label);
   }
-  if (token)
-    try {
-      profile = await api("profile");
-    } catch {
-      token = null;
-    }
-  if (!token) {
+  if (token) profile = await api("profile");
+  const expired = Boolean(token && !profile);
+  if (!profile) {
     token = (await api("eval/token", {})).token;
     localStorage.setItem("token", token);
     localStorage.setItem("guest", "yes");
@@ -352,6 +379,12 @@ async function init() {
     profile = await api("profile");
   }
   showProfile();
+  if (expired) {
+    bubble(
+      "The previous session expired or the demo restarted. Review your diet and allergies before ordering again.",
+    );
+    modal("prefs");
+  }
   watch();
 }
 init().catch((err) => bubble("Could not connect. " + err.message));
