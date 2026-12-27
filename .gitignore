@@ -1,0 +1,7 @@
+upload/
+*.db*
+__pycache__/
+.env*
+.venv/
+.ruff_cache/
+.codex/
